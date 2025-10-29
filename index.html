@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blue Nexus | Picker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;700&display=swap" rel="stylesheet" />
+  <link rel="icon" href="images/favicons/favicon.picker.png" type="image/png" />
+
+  <style>
+    :root {
+      --main-bg: #2c2c2c;
+      --side-bg: #3a3a3a;
+      --header-bg: #141414;
+      --footer-bg: #141414;
+      --text-color: #ffffff;
+      --picker-color: #b8e986;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Poppins', sans-serif;
+      background-color: var(--side-bg);
+      color: var(--text-color);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header.main-header {
+      background-color: var(--header-bg);
+      height: 220px;
+      display: flex;
+      align-items: center;
+      position: relative;
+    }
+
+    .header-logo {
+      height: 180px;
+      width: auto;
+      position: absolute;
+      left: 20%;
+    }
+
+    .back-button {
+      position: absolute;
+      top: 24px;
+      right: 48px;
+      background-color: var(--picker-color);
+      color: #000;
+      border: none;
+      padding: 10px 18px;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: opacity 0.3s ease;
+    }
+
+    .back-button:hover {
+      opacity: 0.85;
+    }
+
+    main.main-content {
+      background-color: var(--main-bg);
+      width: 60%;
+      margin: 0 auto;
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 2rem 0;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+    }
+
+    footer.main-footer {
+      background-color: var(--footer-bg);
+      text-align: center;
+      padding: 1.5rem 0;
+      margin-top: auto;
+    }
+
+    .picker-container {
+      text-align: center;
+      width: 100%;
+    }
+
+    .picker-container h2 {
+      color: var(--picker-color);
+      margin-bottom: 1.5rem;
+    }
+
+    input[type="file"] {
+      margin-bottom: 1rem;
+      background: #141414;
+      color: #fff;
+      border: 1px solid #555;
+      padding: 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .canvas-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 100%;
+    }
+
+    canvas {
+      max-width: 90%;
+      border-radius: 10px;
+      border: 2px solid var(--picker-color);
+      margin-top: 1rem;
+      display: none;
+      cursor: crosshair;
+    }
+
+    .color-info {
+      margin-top: 1rem;
+      font-size: 1.1rem;
+      font-weight: 600;
+      display: none;
+    }
+
+    .color-box {
+      display: inline-block;
+      width: 40px;
+      height: 40px;
+      border-radius: 6px;
+      margin-left: 10px;
+      vertical-align: middle;
+      border: 2px solid #fff;
+    }
+
+    #zoomCanvas {
+      position: absolute;
+      border: 2px solid var(--picker-color);
+      border-radius: 6px;
+      display: none;
+      pointer-events: none;
+      z-index: 1000;
+      background: #000;
+    }
+  </style>
+</head>
+
+<body>
+  <header class="main-header">
+    <img src="images/logos/logo.picker.png" alt="Blue Nexus Picker Logo" class="header-logo" />
+    <button class="back-button" onclick="history.back()">Back</button>
+  </header>
+
+  <main class="main-content">
+    <div class="picker-container">
+      <h2>Image Color Picker</h2>
+      <input type="file" id="imageInput" accept="image/*" />
+      <div class="canvas-container">
+        <canvas id="imageCanvas"></canvas>
+      </div>
+      <canvas id="zoomCanvas" width="100" height="100"></canvas>
+      <div class="color-info" id="colorInfo">
+        Hex: <span id="colorHex">#FFFFFF</span>
+        <div class="color-box" id="colorBox"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="main-footer">
+    <p>© 2025 Blue Nexus. All rights reserved.</p>
+  </footer>
+
+  <script>
+    const imageInput = document.getElementById('imageInput');
+    const canvas = document.getElementById('imageCanvas');
+    const ctx = canvas.getContext('2d');
+    const colorInfo = document.getElementById('colorInfo');
+    const colorHex = document.getElementById('colorHex');
+    const colorBox = document.getElementById('colorBox');
+    const zoomCanvas = document.getElementById('zoomCanvas');
+    const zoomCtx = zoomCanvas.getContext('2d');
+
+    imageInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      const img = new Image();
+
+      reader.onload = () => {
+        img.onload = () => {
+          canvas.width = img.width;
+          canvas.height = img.height;
+          ctx.drawImage(img, 0, 0);
+          canvas.style.display = 'block';
+          colorInfo.style.display = 'block';
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = Math.floor(e.clientX - rect.left);
+      const y = Math.floor(e.clientY - rect.top);
+
+      const zoomSize = 5; // 5x5 grid
+      const half = Math.floor(zoomSize / 2);
+
+      const imageData = ctx.getImageData(x - half, y - half, zoomSize, zoomSize);
+      zoomCanvas.style.display = 'block';
+      zoomCanvas.style.left = e.pageX + 20 + 'px';
+      zoomCanvas.style.top = e.pageY + 20 + 'px';
+      zoomCtx.imageSmoothingEnabled = false;
+      zoomCtx.clearRect(0, 0, zoomCanvas.width, zoomCanvas.height);
+      zoomCtx.putImageData(imageData, 0, 0);
+      zoomCtx.drawImage(
+        zoomCanvas,
+        0, 0, zoomSize, zoomSize,
+        0, 0, zoomCanvas.width, zoomCanvas.height
+      );
+      zoomCtx.strokeStyle = varColor("--picker-color");
+      zoomCtx.lineWidth = 2;
+      zoomCtx.strokeRect(zoomCanvas.width / 2 - 10, zoomCanvas.height / 2 - 10, 20, 20);
+    });
+
+    function varColor(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name);
+    }
+
+    canvas.addEventListener('mouseleave', () => {
+      zoomCanvas.style.display = 'none';
+    });
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const pixel = ctx.getImageData(x, y, 1, 1).data;
+      const hex = rgbToHex(pixel[0], pixel[1], pixel[2]);
+      colorHex.textContent = hex;
+      colorBox.style.background = hex;
+    });
+
+    function rgbToHex(r, g, b) {
+      return (
+        "#" +
+        [r, g, b]
+          .map((x) => {
+            const hex = x.toString(16);
+            return hex.length === 1 ? "0" + hex : hex;
+          })
+          .join("")
+      );
+    }
+  </script>
+</body>
+</html>
